@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PropScale Realty — Premium Properties Across India</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: { 50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',300:'#86efac',400:'#4ade80',500:'#22c55e',600:'#16a34a',700:'#15803d',800:'#166534',900:'#14532d' },
+            bronze: { 400:'#d4a574',500:'#c4925a',600:'#a67c4a' },
+            slate: { 850:'#1a2332' }
+          },
+          fontFamily: { sans: ['Inter','system-ui','sans-serif'] },
+          boxShadow: {
+            soft: '0 2px 12px -2px rgba(0,0,0,0.06), 0 4px 8px -2px rgba(0,0,0,0.03)',
+            card: '0 0 0 1px rgba(0,0,0,0.03), 0 2px 8px rgba(0,0,0,0.04)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    [x-cloak]{display:none!important}
+    html{scroll-behavior:smooth}
+    .toast-enter{animation:toastIn .28s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+    .range-forest::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#16a34a;cursor:pointer;border:3px solid white;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+    .range-forest::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#16a34a;cursor:pointer;border:3px solid white}
+    .prop-img{background:linear-gradient(135deg,#e2e8f0 0%,#cbd5e1 50%,#94a3b8 100%)}
+  </style>
+</head>
+<body class="h-full bg-[#faf9f7] text-slate-800 font-sans antialiased" x-data="propScaleApp()" x-cloak>
+
+  <!-- Toasts -->
+  <div class="fixed bottom-6 right-6 z-[100] space-y-2.5 pointer-events-none">
+    <template x-for="t in toasts" :key="t.id">
+      <div class="toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium min-w-[260px]"
+           :class="t.type==='success'?'bg-forest-50 border-forest-200 text-forest-800':t.type==='error'?'bg-red-50 border-red-200 text-red-800':'bg-white border-slate-200 text-slate-800'">
+        <i :class="t.type==='success'?'fa-solid fa-circle-check text-forest-500':t.type==='error'?'fa-solid fa-circle-xmark text-red-500':'fa-solid fa-circle-info text-forest-500'"></i>
+        <span x-text="t.message"></span>
+      </div>
+    </template>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+      <div class="flex items-center justify-between h-14 sm:h-16">
+        <div class="flex items-center gap-6">
+          <button @click="page='home'" class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-forest-600 to-forest-800 flex items-center justify-center shadow-sm">
+              <i class="fa-solid fa-building text-white text-sm"></i>
+            </div>
+            <span class="font-bold text-lg tracking-tight">PropScale</span>
+          </button>
+          <nav class="hidden lg:flex items-center gap-0.5">
+            <template x-for="l in navLinks" :key="l.id">
+              <button @click="page=l.id" class="px-3 py-2 text-sm font-medium rounded-lg transition"
+                      :class="page===l.id?'text-forest-700 bg-forest-50':'text-slate-600 hover:bg-slate-100'" x-text="l.label"></button>
+            </template>
+          </nav>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button @click="page='shortlist'" class="relative p-2 text-slate-500 hover:bg-slate-100 rounded-lg">
+            <i class="fa-solid fa-heart"></i>
+            <span x-show="shortlistCount>0" class="absolute -top-0.5 -right-0.5 w-4.5 h-4.5 min-w-[18px] px-1 bg-forest-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center" x-text="shortlistCount"></span>
+          </button>
+          <button @click="page='agents'" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50">
+            <i class="fa-solid fa-headset text-xs"></i> Agents
+          </button>
+          <button @click="openVisitForm(null)" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-forest-700 rounded-lg shadow-sm hover:bg-forest-800 transition">
+            Book Site Visit
+          </button>
+          <button @click="mobileNav=!mobileNav" class="lg:hidden p-2 text-slate-500"><i class="fa-solid fa-bars"></i></button>
+        </div>
+      </div>
+    </div>
+    <div x-show="mobileNav" x-transition class="lg:hidden border-t border-slate-100 px-4 py-3 space-y-1 bg-white">
+      <template x-for="l in navLinks" :key="l.id">
+        <button @click="page=l.id;mobileNav=false" class="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-slate-50" x-text="l.label"></button>
+      </template>
+      <button @click="page='agents';mobileNav=false" class="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-slate-50">Agents</button>
+      <button @click="page='shortlist';mobileNav=false" class="block w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-slate-50">Shortlist</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== HOME / MARKETPLACE ==================== -->
+    <div x-show="page==='home'">
+      <!-- Hero -->
+      <section class="bg-gradient-to-b from-forest-50/60 to-[#faf9f7] pt-10 pb-8 sm:pt-14 sm:pb-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 text-center mb-8">
+          <h1 class="text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold tracking-tight leading-tight mb-3">
+            Find your next home with <span class="text-forest-700">confidence</span>
+          </h1>
+          <p class="text-slate-600 text-base sm:text-lg max-w-2xl mx-auto">RERA-verified listings across India's top cities. Transparent pricing, verified agents, and seamless site visits.</p>
+        </div>
+        <!-- Filter Bar -->
+        <div class="max-w-5xl mx-auto px-4 sm:px-6">
+          <div class="bg-white rounded-2xl shadow-soft border border-slate-200 p-4 sm:p-5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">City</label>
+                <select x-model="filters.city" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+                  <option value="">All Cities</option>
+                  <option>Mumbai</option><option>Pune</option><option>Bengaluru</option><option>Hyderabad</option><option>Delhi NCR</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Type</label>
+                <select x-model="filters.type" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+                  <option value="">All Types</option>
+                  <option>Apartment</option><option>Villa</option><option>Plot</option><option>Commercial</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Budget</label>
+                <select x-model="filters.budget" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+                  <option value="">Any Budget</option>
+                  <option value="0-50">Under ₹50 L</option>
+                  <option value="50-100">₹50 L – 1 Cr</option>
+                  <option value="100-300">₹1 – 3 Cr</option>
+                  <option value="300+">Above ₹3 Cr</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">BHK</label>
+                <select x-model="filters.bhk" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+                  <option value="">Any</option>
+                  <option>1 BHK</option><option>2 BHK</option><option>3 BHK</option><option>4+ BHK</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Status</label>
+                <select x-model="filters.status" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+                  <option value="">Any Status</option>
+                  <option>Ready to Move</option><option>Under Construction</option>
+                </select>
+              </div>
+              <div class="flex items-end">
+                <button @click="showToast('Filters applied','success')" class="w-full py-2 bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold rounded-lg transition">
+                  <i class="fa-solid fa-magnifying-glass mr-1 text-xs"></i> Search
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Listings -->
+      <section class="py-8 sm:py-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <p class="text-sm text-slate-500"><span class="font-semibold text-slate-800" x-text="filteredProps.length"></span> properties found</p>
+            <select x-model="sortBy" class="px-3 py-1.5 rounded-lg border border-slate-200 text-sm">
+              <option value="featured">Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="newest">Newest</option>
+            </select>
+          </div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <template x-for="p in filteredProps" :key="p.id">
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden group hover:shadow-soft transition">
+                <div class="relative aspect-[16/10] prop-img flex items-center justify-center">
+                  <div class="text-center text-slate-400">
+                    <i class="fa-solid fa-building text-3xl mb-1"></i>
+                    <div class="text-[10px] font-medium" x-text="p.type"></div>
+                  </div>
+                  <div class="absolute top-3 left-3 flex gap-1.5">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold text-white"
+                          :class="p.status==='Ready to Move'?'bg-forest-600':'bg-amber-600'" x-text="p.status"></span>
+                    <span x-show="p.rera" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white/90 text-slate-700">RERA</span>
+                  </div>
+                  <button @click="toggleSave(p)" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow-sm hover:bg-white transition">
+                    <i :class="p.saved?'fa-solid fa-heart text-red-500':'fa-regular fa-heart text-slate-500'"></i>
+                  </button>
+                </div>
+                <div class="p-4">
+                  <div class="text-lg font-bold text-slate-900 mb-0.5">₹<span x-text="p.priceLabel"></span></div>
+                  <h3 class="font-semibold text-sm truncate mb-1" x-text="p.title"></h3>
+                  <p class="text-xs text-slate-500 mb-3 flex items-center gap-1"><i class="fa-solid fa-location-dot text-[10px]"></i> <span x-text="p.location"></span></p>
+                  <div class="flex items-center gap-3 text-xs text-slate-600 mb-4">
+                    <span x-text="p.bhk"></span>
+                    <span class="w-px h-3 bg-slate-200"></span>
+                    <span x-text="p.area + ' sq.ft'"></span>
+                    <span class="w-px h-3 bg-slate-200"></span>
+                    <span x-text="p.type"></span>
+                  </div>
+                  <button @click="openDetail(p)" class="w-full py-2 border border-slate-200 hover:border-forest-400 hover:bg-forest-50 text-sm font-medium rounded-lg transition">
+                    View Details
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== EMI & ROI CALCULATOR ==================== -->
+    <div x-show="page==='emi'" class="py-10 sm:py-14">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6">
+        <div class="text-center mb-10">
+          <h1 class="text-2xl sm:text-3xl font-bold mb-2">EMI & Investment ROI Calculator</h1>
+          <p class="text-slate-600">Plan your purchase with live estimates for EMI and rental yield.</p>
+        </div>
+        <div class="grid lg:grid-cols-2 gap-6">
+          <!-- EMI -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-card">
+            <h2 class="font-semibold mb-5 flex items-center gap-2"><i class="fa-solid fa-calculator text-forest-600"></i> Home Loan EMI</h2>
+            <div class="space-y-5">
+              <div>
+                <div class="flex justify-between text-sm mb-1.5"><span class="font-medium">Loan Amount</span><span class="font-bold">₹<span x-text="formatLakh(emiLoan)"></span></span></div>
+                <input type="range" min="500000" max="50000000" step="100000" x-model.number="emiLoan" class="w-full h-2 bg-slate-200 rounded-full appearance-none cursor-pointer range-forest">
+              </div>
+              <div>
+                <div class="flex justify-between text-sm mb-1.5"><span class="font-medium">Interest Rate</span><span class="font-bold"><span x-text="emiRate"></span>% p.a.</span></div>
+                <input type="range" min="6.5" max="12" step="0.1" x-model.number="emiRate" class="w-full h-2 bg-slate-200 rounded-full appearance-none cursor-pointer range-forest">
+              </div>
+              <div>
+                <div class="flex justify-between text-sm mb-1.5"><span class="font-medium">Tenure</span><span class="font-bold"><span x-text="emiTenure"></span> years</span></div>
+                <input type="range" min="5" max="30" step="1" x-model.number="emiTenure" class="w-full h-2 bg-slate-200 rounded-full appearance-none cursor-pointer range-forest">
+              </div>
+            </div>
+            <div class="mt-6 bg-forest-50 rounded-xl p-4 space-y-2">
+              <div class="flex justify-between text-sm"><span class="text-slate-600">Monthly EMI</span><span class="text-xl font-extrabold text-forest-700">₹<span x-text="formatNum(Math.round(calcEmi))"></span></span></div>
+              <div class="flex justify-between text-xs text-slate-500"><span>Total Interest</span><span>₹<span x-text="formatNum(Math.round(calcEmi*emiTenure*12 - emiLoan))"></span></span></div>
+              <div class="flex justify-between text-xs text-slate-500"><span>Total Payable</span><span>₹<span x-text="formatNum(Math.round(calcEmi*emiTenure*12))"></span></span></div>
+              <div class="h-2 bg-slate-200 rounded-full overflow-hidden flex mt-2">
+                <div class="h-full bg-forest-600" :style="'width:'+(emiLoan/(calcEmi*emiTenure*12)*100)+'%'"></div>
+                <div class="h-full bg-bronze-400" :style="'width:'+((calcEmi*emiTenure*12-emiLoan)/(calcEmi*emiTenure*12)*100)+'%'"></div>
+              </div>
+              <div class="flex gap-4 text-[10px] mt-1"><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-forest-600"></span>Principal</span><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-bronze-400"></span>Interest</span></div>
+            </div>
+          </div>
+          <!-- ROI -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-card">
+            <h2 class="font-semibold mb-5 flex items-center gap-2"><i class="fa-solid fa-chart-line text-forest-600"></i> Rental Yield Estimator</h2>
+            <div class="space-y-5">
+              <div>
+                <div class="flex justify-between text-sm mb-1.5"><span class="font-medium">Property Value</span><span class="font-bold">₹<span x-text="formatLakh(roiValue)"></span></span></div>
+                <input type="range" min="1000000" max="100000000" step="500000" x-model.number="roiValue" class="w-full h-2 bg-slate-200 rounded-full appearance-none cursor-pointer range-forest">
+              </div>
+              <div>
+                <div class="flex justify-between text-sm mb-1.5"><span class="font-medium">Expected Monthly Rent</span><span class="font-bold">₹<span x-text="formatNum(roiRent)"></span></span></div>
+                <input type="range" min="5000" max="500000" step="1000" x-model.number="roiRent" class="w-full h-2 bg-slate-200 rounded-full appearance-none cursor-pointer range-forest">
+              </div>
+            </div>
+            <div class="mt-6 bg-slate-50 rounded-xl p-4 space-y-3">
+              <div class="flex justify-between text-sm"><span class="text-slate-600">Annual Rental Income</span><span class="font-bold">₹<span x-text="formatNum(roiRent*12)"></span></span></div>
+              <div class="flex justify-between text-sm"><span class="text-slate-600">Gross Rental Yield</span><span class="text-xl font-extrabold text-forest-700" x-text="((roiRent*12/roiValue)*100).toFixed(2)+'%'"></span></div>
+              <p class="text-xs text-slate-500 leading-relaxed">Gross yield above 3–4% is generally considered healthy for residential properties in major Indian metros.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== SHORTLIST ==================== -->
+    <div x-show="page==='shortlist'" class="py-10 sm:py-12">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6">
+        <h1 class="text-2xl font-bold mb-2">Shortlisted Properties</h1>
+        <p class="text-sm text-slate-500 mb-6" x-text="shortlistCount + ' properties saved'"></p>
+        <div x-show="shortlistCount===0" class="text-center py-16 text-slate-400">
+          <i class="fa-regular fa-heart text-4xl mb-3"></i>
+          <p>No properties shortlisted yet. Browse and tap the heart icon to save.</p>
+          <button @click="page='home'" class="mt-4 px-5 py-2 bg-forest-700 text-white text-sm font-semibold rounded-lg">Browse Properties</button>
+        </div>
+        <div class="space-y-4" x-show="shortlistCount>0">
+          <template x-for="p in properties.filter(x=>x.saved)" :key="p.id">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+              <div class="w-full sm:w-32 h-24 rounded-lg prop-img flex-shrink-0 flex items-center justify-center text-slate-400"><i class="fa-solid fa-building text-xl"></i></div>
+              <div class="flex-1 min-w-0">
+                <div class="font-semibold" x-text="p.title"></div>
+                <div class="text-sm text-slate-500" x-text="p.location + ' · ' + p.bhk + ' · ' + p.area + ' sq.ft'"></div>
+                <div class="font-bold text-forest-700 mt-1">₹<span x-text="p.priceLabel"></span></div>
+              </div>
+              <div class="flex gap-2">
+                <button @click="openDetail(p)" class="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg hover:bg-slate-50">Details</button>
+                <button @click="toggleSave(p)" class="px-3 py-1.5 text-xs font-medium text-red-600 border border-red-200 rounded-lg hover:bg-red-50">Remove</button>
+              </div>
+            </div>
+          </template>
+          <button @click="openVisitForm(null); showToast('Bulk inquiry ready — fill the form','success')" class="w-full sm:w-auto px-6 py-2.5 bg-forest-700 text-white text-sm font-semibold rounded-lg hover:bg-forest-800">
+            Request Site Visits for All
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== AGENTS / PIPELINE ==================== -->
+    <div x-show="page==='agents'" class="py-10 sm:py-12">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6">
+        <h1 class="text-2xl font-bold mb-2">Agent / Sales Pipeline</h1>
+        <p class="text-sm text-slate-500 mb-6">Sample lead tracker for agency demos</p>
+        <div class="flex flex-wrap gap-2 mb-5">
+          <template x-for="s in ['All','New','Site Visit Booked','Negotiation','Closed']" :key="s">
+            <button @click="leadFilter=s" class="px-3 py-1.5 text-xs font-medium rounded-lg transition"
+                    :class="leadFilter===s?'bg-forest-700 text-white':'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'" x-text="s"></button>
+          </template>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-left text-xs text-slate-500 uppercase">
+              <tr><th class="px-4 py-3">Lead</th><th class="px-4 py-3">Property Interest</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Date</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <template x-for="lead in filteredLeads" :key="lead.id">
+                <tr class="hover:bg-slate-50">
+                  <td class="px-4 py-3">
+                    <div class="font-medium" x-text="lead.name"></div>
+                    <div class="text-xs text-slate-500" x-text="lead.phone"></div>
+                  </td>
+                  <td class="px-4 py-3 text-slate-600" x-text="lead.property"></td>
+                  <td class="px-4 py-3">
+                    <span class="text-xs font-medium px-2 py-0.5 rounded-full"
+                          :class="{
+                            'bg-blue-50 text-blue-700': lead.status==='New',
+                            'bg-amber-50 text-amber-700': lead.status==='Site Visit Booked',
+                            'bg-purple-50 text-purple-700': lead.status==='Negotiation',
+                            'bg-forest-50 text-forest-700': lead.status==='Closed'
+                          }" x-text="lead.status"></span>
+                  </td>
+                  <td class="px-4 py-3 text-slate-500 text-xs" x-text="lead.date"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ABOUT ==================== -->
+    <div x-show="page==='about'" class="py-10 sm:py-14">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 text-center">
+        <h1 class="text-3xl font-bold mb-4">About PropScale Realty</h1>
+        <p class="text-slate-600 leading-relaxed mb-8">PropScale is a boutique real-estate advisory helping families and investors discover RERA-verified homes across India's growth corridors. We combine curated inventory, transparent pricing, and dedicated site-visit coordination so every decision is informed and confident.</p>
+        <div class="grid sm:grid-cols-3 gap-4 mb-10">
+          <div class="bg-white rounded-xl border border-slate-200 p-5"><div class="text-2xl font-bold text-forest-700">1,200+</div><div class="text-xs text-slate-500 mt-1">Verified Listings</div></div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5"><div class="text-2xl font-bold text-forest-700">18</div><div class="text-xs text-slate-500 mt-1">Cities</div></div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5"><div class="text-2xl font-bold text-forest-700">RERA</div><div class="text-xs text-slate-500 mt-1">Compliant Partners</div></div>
+        </div>
+        <div class="bg-forest-50 border border-forest-200 rounded-xl p-5 text-sm text-forest-900 text-left">
+          <strong>RERA Compliance:</strong> All projects listed on PropScale carry valid RERA registration numbers. We encourage buyers to verify registration on the respective state RERA portal before booking.
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CONTACT ==================== -->
+    <div x-show="page==='contact'" class="py-10 sm:py-14">
+      <div class="max-w-xl mx-auto px-4 sm:px-6">
+        <h1 class="text-2xl font-bold text-center mb-2">Contact Us</h1>
+        <p class="text-sm text-slate-500 text-center mb-8">Our advisors typically respond within 2 hours during business hours.</p>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Name</label>
+              <input type="text" x-model="contact.name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Phone</label>
+              <input type="tel" x-model="contact.phone" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">Email</label>
+            <input type="email" x-model="contact.email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">Message</label>
+            <textarea x-model="contact.message" rows="4" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30"></textarea>
+          </div>
+          <button @click="submitContact()" class="w-full py-2.5 bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold rounded-xl">Send Inquiry</button>
+        </div>
+        <div class="mt-6 flex flex-wrap justify-center gap-6 text-sm text-slate-600">
+          <span><i class="fa-solid fa-phone text-forest-600 mr-1.5"></i> +91 98765 43210</span>
+          <span><i class="fa-brands fa-whatsapp text-forest-600 mr-1.5"></i> WhatsApp</span>
+          <span><i class="fa-solid fa-location-dot text-forest-600 mr-1.5"></i> Bandra West, Mumbai</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== LEGAL PAGES ==================== -->
+    <div x-show="['privacy','terms','disclaimer','refund','faq'].includes(page)" class="py-10 sm:py-14">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6">
+        <button @click="page='home'" class="text-sm text-forest-700 mb-6 hover:underline"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
+
+        <div x-show="page==='privacy'">
+          <h1 class="text-2xl font-bold mb-4">Privacy Policy</h1>
+          <p class="text-xs text-slate-500 mb-6">Last updated: 1 December 2026</p>
+          <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+            <p><strong>Data Collection:</strong> We collect name, phone, email, and property preferences when you inquire, shortlist, or book site visits. Payment details (if any) are processed via secure third-party gateways and are not stored on our servers.</p>
+            <p><strong>Usage:</strong> Data is used to respond to inquiries, schedule visits, send relevant property updates (with consent), and improve our services. We do not sell personal data to third parties.</p>
+            <p><strong>Your Rights:</strong> You may request access, correction, or deletion of your data by emailing privacy@propscale.in. We respond within 30 days.</p>
+          </div>
+        </div>
+
+        <div x-show="page==='terms'">
+          <h1 class="text-2xl font-bold mb-4">Terms & Conditions</h1>
+          <p class="text-xs text-slate-500 mb-6">Last updated: 1 December 2026</p>
+          <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+            <p><strong>Platform Role:</strong> PropScale acts as a technology and advisory platform connecting buyers with developers and agents. We do not own the listed properties unless explicitly stated.</p>
+            <p><strong>Accuracy:</strong> While we strive for accurate listings, prices, availability, and specifications are subject to change by the developer. Always verify final terms in the agreement for sale.</p>
+            <p><strong>User Conduct:</strong> You agree to provide accurate information and not misuse the platform for spam, fraud, or harassment of agents or staff.</p>
+          </div>
+        </div>
+
+        <div x-show="page==='disclaimer'">
+          <h1 class="text-2xl font-bold mb-4">Disclaimer & RERA Notice</h1>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-sm text-amber-900">
+            All projects listed are subject to the Real Estate (Regulation and Development) Act, 2016. Buyers should verify the RERA registration number on the official state RERA website before making any payment.
+          </div>
+          <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+            <p>Property images are representative and may include artistic impressions. Actual construction, finishes, and amenities may vary as per approved plans and developer specifications.</p>
+            <p>EMI and ROI calculators provide indicative estimates only and do not constitute a loan offer or financial advice. Final loan terms are determined by the lending institution.</p>
+          </div>
+        </div>
+
+        <div x-show="page==='refund'">
+          <h1 class="text-2xl font-bold mb-4">Refund / Booking Cancellation Policy</h1>
+          <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+            <p><strong>Site Visit Bookings:</strong> Site visits coordinated by PropScale are free of charge. Cancellations can be made anytime without penalty.</p>
+            <p><strong>Token / Booking Amounts:</strong> Any token or booking amount paid toward a property is governed by the builder's agreement and applicable RERA rules. PropScale does not hold buyer funds unless acting as an authorized collection partner for a specific project.</p>
+            <p><strong>Service Fees:</strong> Where PropScale charges an advisory fee, cancellation more than 48 hours before a paid consultation is fully refundable. Later cancellations may incur a 50% fee.</p>
+          </div>
+        </div>
+
+        <div x-show="page==='faq'">
+          <h1 class="text-2xl font-bold mb-6">Frequently Asked Questions</h1>
+          <div class="space-y-2">
+            <template x-for="(f,i) in faqs" :key="i">
+              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <button @click="f.open=!f.open" class="w-full flex items-center justify-between px-5 py-4 text-left text-sm font-medium">
+                  <span x-text="f.q"></span>
+                  <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" :class="f.open?'rotate-180':''"></i>
+                </button>
+                <div x-show="f.open" class="px-5 pb-4 text-sm text-slate-600 leading-relaxed" x-text="f.a"></div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-400 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-8 text-sm">
+        <div>
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-7 h-7 rounded-lg bg-forest-600 flex items-center justify-center"><i class="fa-solid fa-building text-white text-xs"></i></div>
+            <span class="font-bold text-white">PropScale</span>
+          </div>
+          <p class="text-xs leading-relaxed">Premium property advisory across India.</p>
+        </div>
+        <div>
+          <h4 class="font-semibold text-white mb-3">Explore</h4>
+          <ul class="space-y-1.5 text-xs">
+            <li><button @click="page='home'" class="hover:text-forest-400">Buy Properties</button></li>
+            <li><button @click="page='emi'" class="hover:text-forest-400">EMI Calculator</button></li>
+            <li><button @click="page='agents'" class="hover:text-forest-400">Agents</button></li>
+            <li><button @click="page='about'" class="hover:text-forest-400">About Us</button></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-semibold text-white mb-3">Legal</h4>
+          <ul class="space-y-1.5 text-xs">
+            <li><button @click="page='privacy'" class="hover:text-forest-400">Privacy Policy</button></li>
+            <li><button @click="page='terms'" class="hover:text-forest-400">Terms & Conditions</button></li>
+            <li><button @click="page='disclaimer'" class="hover:text-forest-400">Disclaimer & RERA</button></li>
+            <li><button @click="page='refund'" class="hover:text-forest-400">Refund Policy</button></li>
+            <li><button @click="page='faq'" class="hover:text-forest-400">FAQ</button></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-semibold text-white mb-3">Contact</h4>
+          <ul class="space-y-1.5 text-xs">
+            <li>+91 98765 43210</li>
+            <li>hello@propscale.in</li>
+            <li>Bandra West, Mumbai</li>
+          </ul>
+        </div>
+      </div>
+      <div class="pt-6 border-t border-slate-800 text-xs text-center">© 2026 PropScale Realty. Portfolio demo. Not a real brokerage.</div>
+    </div>
+  </footer>
+
+  <!-- ==================== PROPERTY DETAIL MODAL ==================== -->
+  <div x-show="showDetail" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="showDetail=false"></div>
+    <div class="relative bg-white w-full sm:max-w-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto" @click.stop>
+      <div class="sticky top-0 bg-white border-b border-slate-100 px-5 py-3 flex items-center justify-between z-10">
+        <h3 class="font-semibold text-sm truncate pr-4" x-text="activeProp?.title"></h3>
+        <button @click="showDetail=false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5" x-show="activeProp">
+        <!-- Gallery placeholder -->
+        <div class="aspect-[16/9] prop-img rounded-xl flex items-center justify-center mb-5 relative">
+          <div class="text-center text-slate-400"><i class="fa-solid fa-building text-4xl mb-1"></i><div class="text-xs" x-text="activeProp?.type"></div></div>
+          <div class="absolute bottom-3 left-3 flex gap-1">
+            <span class="w-2 h-2 rounded-full bg-white"></span>
+            <span class="w-2 h-2 rounded-full bg-white/50"></span>
+            <span class="w-2 h-2 rounded-full bg-white/50"></span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <div class="text-2xl font-bold">₹<span x-text="activeProp?.priceLabel"></span></div>
+            <p class="text-sm text-slate-500 mt-0.5" x-text="activeProp?.location"></p>
+          </div>
+          <div class="flex gap-2">
+            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold" :class="activeProp?.status==='Ready to Move'?'bg-forest-100 text-forest-700':'bg-amber-100 text-amber-700'" x-text="activeProp?.status"></span>
+            <span x-show="activeProp?.rera" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">RERA Verified</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3 mb-6 text-center text-sm">
+          <div class="bg-slate-50 rounded-xl p-3"><div class="font-semibold" x-text="activeProp?.bhk"></div><div class="text-[10px] text-slate-500">Configuration</div></div>
+          <div class="bg-slate-50 rounded-xl p-3"><div class="font-semibold" x-text="activeProp?.area + ' sq.ft'"></div><div class="text-[10px] text-slate-500">Carpet Area</div></div>
+          <div class="bg-slate-50 rounded-xl p-3"><div class="font-semibold" x-text="activeProp?.type"></div><div class="text-[10px] text-slate-500">Type</div></div>
+        </div>
+        <!-- Amenities -->
+        <div class="mb-6">
+          <h4 class="text-sm font-semibold mb-3">Amenities</h4>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <template x-for="a in ['Clubhouse','Parking','Security','Power Backup','Gym','Park']" :key="a">
+              <div class="text-center p-2 rounded-lg bg-slate-50 text-xs">
+                <i class="fa-solid fa-check text-forest-600 mb-1"></i>
+                <div x-text="a"></div>
+              </div>
+            </template>
+          </div>
+        </div>
+        <!-- Inline EMI -->
+        <div class="bg-forest-50 rounded-xl p-4 mb-6">
+          <h4 class="text-sm font-semibold mb-3">Home Loan EMI Estimate</h4>
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs mb-1"><span>Loan Amount</span><span class="font-semibold">₹<span x-text="formatLakh(detailLoan)"></span></span></div>
+              <input type="range" min="500000" max="30000000" step="100000" x-model.number="detailLoan" class="w-full h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer range-forest">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="flex justify-between text-xs mb-1"><span>Rate %</span><span class="font-semibold" x-text="detailRate"></span></div>
+                <input type="range" min="7" max="11" step="0.1" x-model.number="detailRate" class="w-full h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer range-forest">
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1"><span>Years</span><span class="font-semibold" x-text="detailTenure"></span></div>
+                <input type="range" min="5" max="30" step="1" x-model.number="detailTenure" class="w-full h-1.5 bg-slate-200 rounded-full appearance-none cursor-pointer range-forest">
+              </div>
+            </div>
+            <div class="flex justify-between items-center pt-2 border-t border-forest-200">
+              <span class="text-xs text-slate-600">Monthly EMI</span>
+              <span class="text-lg font-bold text-forest-700">₹<span x-text="formatNum(Math.round(detailEmi))"></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <button @click="toggleSave(activeProp)" class="flex-1 py-2.5 border border-slate-200 rounded-xl text-sm font-medium hover:bg-slate-50">
+            <i :class="activeProp?.saved?'fa-solid fa-heart text-red-500':'fa-regular fa-heart'" class="mr-1"></i>
+            <span x-text="activeProp?.saved?'Saved':'Shortlist'"></span>
+          </button>
+          <button @click="openVisitForm(activeProp)" class="flex-1 py-2.5 bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold rounded-xl">
+            Schedule Site Visit
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SITE VISIT FORM ==================== -->
+  <div x-show="showVisit" class="fixed inset-0 z-[70] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="showVisit=false"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6" @click.stop>
+      <button @click="showVisit=false" class="absolute top-4 right-4 text-slate-400"><i class="fa-solid fa-xmark"></i></button>
+      <div x-show="!visitConfirmed">
+        <h3 class="text-lg font-bold mb-1">Schedule Site Visit</h3>
+        <p class="text-sm text-slate-500 mb-5" x-text="visitProp ? visitProp.title : 'General inquiry / multiple properties'"></p>
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Preferred Date</label>
+              <input type="date" x-model="visitForm.date" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 mb-1">Time Slot</label>
+              <select x-model="visitForm.slot" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+                <option>10:00 AM – 12:00 PM</option>
+                <option>12:00 PM – 2:00 PM</option>
+                <option>2:00 PM – 4:00 PM</option>
+                <option>4:00 PM – 6:00 PM</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">Your Name</label>
+            <input type="text" x-model="visitForm.name" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">Phone / Email</label>
+            <input type="text" x-model="visitForm.contact" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-forest-500/30">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">Visit Type</label>
+            <div class="flex gap-2">
+              <button @click="visitForm.type='In-Person'" class="flex-1 py-2 text-xs font-medium rounded-lg border transition"
+                      :class="visitForm.type==='In-Person'?'border-forest-600 bg-forest-50 text-forest-700':'border-slate-200'">In-Person</button>
+              <button @click="visitForm.type='Virtual Tour'" class="flex-1 py-2 text-xs font-medium rounded-lg border transition"
+                      :class="visitForm.type==='Virtual Tour'?'border-forest-600 bg-forest-50 text-forest-700':'border-slate-200'">Virtual Tour</button>
+            </div>
+          </div>
+          <button @click="confirmVisit()" class="w-full py-2.5 bg-forest-700 hover:bg-forest-800 text-white text-sm font-semibold rounded-xl mt-2">Confirm Booking</button>
+        </div>
+      </div>
+      <div x-show="visitConfirmed" class="text-center py-4">
+        <div class="w-14 h-14 rounded-full bg-forest-100 flex items-center justify-center mx-auto mb-4"><i class="fa-solid fa-check text-2xl text-forest-600"></i></div>
+        <h3 class="text-lg font-bold mb-1">Site Visit Confirmed</h3>
+        <p class="text-sm text-slate-500 mb-4">Our advisor will contact you shortly to finalize details.</p>
+        <div class="bg-slate-50 rounded-xl p-3 text-sm text-left space-y-1 mb-5">
+          <div class="flex justify-between"><span class="text-slate-500">Date</span><span x-text="visitForm.date || '—'"></span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Slot</span><span x-text="visitForm.slot"></span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Type</span><span x-text="visitForm.type"></span></div>
+        </div>
+        <button @click="showVisit=false; visitConfirmed=false" class="w-full py-2.5 bg-forest-700 text-white text-sm font-semibold rounded-xl">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function propScaleApp() {
+      return {
+        page: 'home',
+        mobileNav: false,
+        showDetail: false,
+        showVisit: false,
+        visitConfirmed: false,
+        activeProp: null,
+        visitProp: null,
+        leadFilter: 'All',
+        sortBy: 'featured',
+        filters: { city: '', type: '', budget: '', bhk: '', status: '' },
+        emiLoan: 5000000, emiRate: 8.5, emiTenure: 20,
+        detailLoan: 5000000, detailRate: 8.5, detailTenure: 20,
+        roiValue: 10000000, roiRent: 35000,
+        contact: { name: '', phone: '', email: '', message: '' },
+        visitForm: { date: '', slot: '10:00 AM – 12:00 PM', name: '', contact: '', type: 'In-Person' },
+        toasts: [],
+
+        navLinks: [
+          { id: 'home', label: 'Buy' },
+          { id: 'emi', label: 'EMI & ROI' },
+          { id: 'about', label: 'About' },
+          { id: 'contact', label: 'Contact' },
+        ],
+
+        properties: [
+          { id:1, title:'Skyline Residences — 3 BHK', location:'Powai, Mumbai', type:'Apartment', bhk:'3 BHK', area:1280, price:18500000, priceLabel:'1.85 Cr', status:'Ready to Move', rera:true, saved:false, featured:true },
+          { id:2, title:'Green Valley Villas', location:'Whitefield, Bengaluru', type:'Villa', bhk:'4+ BHK', area:3200, price:42000000, priceLabel:'4.20 Cr', status:'Under Construction', rera:true, saved:false, featured:true },
+          { id:3, title:'Lakeview Heights — 2 BHK', location:'Hinjewadi, Pune', type:'Apartment', bhk:'2 BHK', area:980, price:7800000, priceLabel:'78 L', status:'Ready to Move', rera:true, saved:false, featured:false },
+          { id:4, title:'Commercial Hub Plaza', location:'Gachibowli, Hyderabad', type:'Commercial', bhk:'—', area:2500, price:25000000, priceLabel:'2.50 Cr', status:'Ready to Move', rera:true, saved:false, featured:false },
+          { id:5, title:'Palm Grove Estate Plot', location:'Sector 150, Noida', type:'Plot', bhk:'—', area:1800, price:12000000, priceLabel:'1.20 Cr', status:'Ready to Move', rera:false, saved:false, featured:false },
+          { id:6, title:'Oasis Park — 3 BHK', location:'Andheri West, Mumbai', type:'Apartment', bhk:'3 BHK', area:1150, price:32000000, priceLabel:'3.20 Cr', status:'Under Construction', rera:true, saved:false, featured:true },
+          { id:7, title:'Sunrise Apartments — 1 BHK', location:'Kothrud, Pune', type:'Apartment', bhk:'1 BHK', area:580, price:4200000, priceLabel:'42 L', status:'Ready to Move', rera:true, saved:false, featured:false },
+          { id:8, title:'Royal Orchid Villa', location:'Jubilee Hills, Hyderabad', type:'Villa', bhk:'4+ BHK', area:4500, price:65000000, priceLabel:'6.50 Cr', status:'Ready to Move', rera:true, saved:false, featured:true },
+          { id:9, title:'Tech Park Residences — 2 BHK', location:'Electronic City, Bengaluru', type:'Apartment', bhk:'2 BHK', area:1050, price:9500000, priceLabel:'95 L', status:'Under Construction', rera:true, saved:false, featured:false },
+        ],
+
+        leads: [
+          { id:1, name:'Rahul Sharma', phone:'+91 98765 11111', property:'Skyline Residences 3 BHK', status:'New', date:'03 Dec 2026' },
+          { id:2, name:'Priya Patel', phone:'+91 98765 22222', property:'Green Valley Villas', status:'Site Visit Booked', date:'02 Dec 2026' },
+          { id:3, name:'Amit Desai', phone:'+91 98765 33333', property:'Oasis Park 3 BHK', status:'Negotiation', date:'01 Dec 2026' },
+          { id:4, name:'Sneha Reddy', phone:'+91 98765 44444', property:'Lakeview Heights 2 BHK', status:'Closed', date:'28 Nov 2026' },
+          { id:5, name:'Vikram Singh', phone:'+91 98765 55555', property:'Royal Orchid Villa', status:'New', date:'03 Dec 2026' },
+          { id:6, name:'Ananya Mehta', phone:'+91 98765 66666', property:'Tech Park Residences', status:'Site Visit Booked', date:'30 Nov 2026' },
+        ],
+
+        faqs: [
+          { q:'Are all listings RERA registered?', a:'The majority of our projects carry valid RERA registration. Look for the RERA badge on each listing and always verify the registration number on the official state RERA portal.', open:false },
+          { q:'How do I schedule a site visit?', a:'Open any property detail page and click "Schedule Site Visit", or use the header CTA. Choose a preferred date, time slot, and visit type (in-person or virtual). Our team will confirm within a few hours.', open:false },
+          { q:'Is the EMI calculator accurate?', a:'It provides an indicative estimate based on the principal, rate, and tenure you enter. Actual EMI depends on the lender\'s terms, processing fees, and your eligibility.', open:false },
+          { q:'Can I shortlist multiple properties?', a:'Yes. Tap the heart icon on any card to save it. Review all shortlisted properties under the Shortlist view and request bulk site visits if needed.', open:false },
+          { q:'What cities do you cover?', a:'We currently focus on Mumbai, Pune, Bengaluru, Hyderabad, and Delhi NCR, with curated inventory in emerging corridors.', open:false },
+        ],
+
+        get shortlistCount() { return this.properties.filter(p => p.saved).length; },
+
+        get filteredProps() {
+          let list = this.properties.filter(p => {
+            if (this.filters.city && !p.location.includes(this.filters.city) && !(this.filters.city==='Delhi NCR' && p.location.includes('Noida'))) return false;
+            if (this.filters.type && p.type !== this.filters.type) return false;
+            if (this.filters.bhk && p.bhk !== this.filters.bhk) return false;
+            if (this.filters.status && p.status !== this.filters.status) return false;
+            if (this.filters.budget) {
+              const pr = p.price / 100000;
+              if (this.filters.budget==='0-50' && pr>=50) return false;
+              if (this.filters.budget==='50-100' && (pr<50||pr>=100)) return false;
+              if (this.filters.budget==='100-300' && (pr<100||pr>=300)) return false;
+              if (this.filters.budget==='300+' && pr<300) return false;
+            }
+            return true;
+          });
+          if (this.sortBy==='price-asc') list = [...list].sort((a,b)=>a.price-b.price);
+          else if (this.sortBy==='price-desc') list = [...list].sort((a,b)=>b.price-a.price);
+          else if (this.sortBy==='featured') list = [...list].sort((a,b)=>(b.featured?1:0)-(a.featured?1:0));
+          return list;
+        },
+
+        get filteredLeads() {
+          if (this.leadFilter==='All') return this.leads;
+          return this.leads.filter(l => l.status===this.leadFilter);
+        },
+
+        get calcEmi() {
+          const r = this.emiRate/12/100, n = this.emiTenure*12, p = this.emiLoan;
+          if (r===0) return p/n;
+          return p*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1);
+        },
+        get detailEmi() {
+          const r = this.detailRate/12/100, n = this.detailTenure*12, p = this.detailLoan;
+          if (r===0) return p/n;
+          return p*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1);
+        },
+
+        formatNum(n) { return Number(n||0).toLocaleString('en-IN'); },
+        formatLakh(n) {
+          if (n >= 10000000) return (n/10000000).toFixed(2) + ' Cr';
+          if (n >= 100000) return (n/100000).toFixed(2) + ' L';
+          return this.formatNum(n);
+        },
+
+        showToast(msg, type='info') {
+          const id = Date.now();
+          this.toasts.push({ id, message: msg, type });
+          setTimeout(() => { this.toasts = this.toasts.filter(t => t.id !== id); }, 3000);
+        },
+
+        toggleSave(p) {
+          p.saved = !p.saved;
+          this.showToast(p.saved ? 'Added to shortlist' : 'Removed from shortlist', 'success');
+        },
+
+        openDetail(p) {
+          this.activeProp = p;
+          this.detailLoan = Math.round(p.price * 0.8);
+          this.showDetail = true;
+        },
+
+        openVisitForm(p) {
+          this.visitProp = p;
+          this.visitConfirmed = false;
+          this.visitForm = { date: '', slot: '10:00 AM – 12:00 PM', name: '', contact: '', type: 'In-Person' };
+          this.showVisit = true;
+          this.showDetail = false;
+        },
+
+        confirmVisit() {
+          if (!this.visitForm.name || !this.visitForm.contact) {
+            this.showToast('Please fill name and contact', 'error');
+            return;
+          }
+          this.visitConfirmed = true;
+          this.showToast('Site visit booked successfully', 'success');
+        },
+
+        submitContact() {
+          if (!this.contact.name || !this.contact.phone) {
+            this.showToast('Please fill required fields', 'error');
+            return;
+          }
+          this.showToast('Inquiry sent! We will call you soon.', 'success');
+          this.contact = { name:'', phone:'', email:'', message:'' };
+        },
+      }
+    }
+  </script>
+</body>
+</html>
